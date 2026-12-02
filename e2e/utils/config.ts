@@ -21,6 +21,8 @@ type AppConfig = {
   // The contacts file (uploaded on the App Push import dialog) the send spec sends to, by the start
   // of its name; staging adds the upload time to the name.
   appPushRecipientsFile: string;
+  // Company names the password policy refuses, kept out of git; empty skips that test.
+  passwordCompanyWords: string[];
 };
 
 const rootDir = path.resolve(__dirname, '../..');
@@ -49,6 +51,10 @@ export const appConfig: AppConfig = {
   wabaTemplateName: getConfigValue('waba_template_name', 'WABA_TEMPLATE_NAME', 'test_template'),
   appPushDeviceToken: getConfigValue('app_push_device_token', 'APP_PUSH_DEVICE_TOKEN', ''),
   appPushRecipientsFile: getConfigValue('app_push_recipients_file', 'APP_PUSH_RECIPIENTS_FILE', 'app_push_recipient'),
+  passwordCompanyWords: getConfigValue('password_company_words', 'PASSWORD_COMPANY_WORDS', '')
+    .split(',')
+    .map((word) => word.trim())
+    .filter(Boolean),
 };
 
 // Empty values are treated as unset so `APP_URL=` doesn't blank out the file value.
