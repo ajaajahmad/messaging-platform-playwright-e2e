@@ -3,7 +3,8 @@ import { randomInt } from 'node:crypto';
 const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const lower = 'abcdefghijkmnopqrstuvwxyz';
 const digits = '23456789';
-const special = '#@$%&*';
+// The app refuses ;/?:&=+$, outright and doesn't count ~ or ` as special characters.
+const special = '#@%*!';
 const allChars = upper + lower + digits + special;
 const keyboardRows = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', '1234567890'];
 const passwordLength = 16;
@@ -36,8 +37,9 @@ function hasSequentialRun(password: string): boolean {
   return false;
 }
 
-// Builds a fresh random password for the 12 to 64 character policy (INF-14705): every
-// character class, no repeated, sequential or keyboard-row runs, nothing from the username,
+// Builds a fresh random password for the 12 to 64 character policy: every character class,
+// only special characters the app accepts, no repeated, sequential or keyboard-row runs
+// (checked from 3 characters, stricter than the app), nothing from the username,
 // and nothing shared in shape with the current password, so it can't count as a variation of it.
 export function generatePolicyPassword(username: string, current: string): string {
   const name = username.toLowerCase();
