@@ -36,7 +36,10 @@ waba_list_name=<whatsapp-contact-list>
 waba_template_name=<whatsapp-template>
 app_push_device_token=<fcm-test-device-token>
 app_push_recipients_file=<uploaded-app-push-contacts-file>
+password_company_words=<comma-separated-company-names>
 ```
+
+`password_company_words` lists the company names the password policy refuses. The forgot-password test for that rule skips without it. Keep the names here only, never in committed files.
 
 `e2e/test-data/userdata.json`: one or more user rows. The first row is used to log in for all tests; the login spec runs once per row.
 
@@ -107,11 +110,11 @@ The admin panel has three projects of its own, set up the same way. `admin-auth-
 
 > **Note:** the SMS campaign spec clicks **Send Now**, so every run creates a campaign on staging. Staging uses a fake SMS setup, so no real messages are delivered. Retries are disabled for this spec so a failure can't create a duplicate campaign.
 
-> **Caution:** `npm run test:password-reset` changes the password of the forgot-password account, which is also the account all tests log in with. It never runs as part of `npm test`, because the reset revokes every token, including the saved one. Run it on its own, not while other tests are running. The spec generates a new password with the same length and character types as the current one, resets it through forgot password, and logs in with it. Only after that login succeeds does it write the new password into `userdata.json` and save the new session, so the next run reuses that token instead of logging in.
+> **Caution:** `npm run test:password-reset` changes the password of the forgot-password account, which is also the account all tests log in with. It never runs as part of `npm test`, because the reset revokes every token, including the saved one. Run it on its own, not while other tests are running. The spec generates a fresh 16-character password that meets the password policy, resets it through forgot password, and logs in with it. Only after that login succeeds does it write the new password into `userdata.json` and save the new session, so the next run reuses that token instead of logging in.
 >
 > Just before clicking Reset, the new password is saved to `e2e/test-data/pending-password.json` (gitignored). If any later step fails, `userdata.json` is left unchanged and the pending file stays, because staging may already have accepted the new password. The next reset then stops until you log in with the pending password, copy it into `userdata.json` if it works, and delete the file.
 >
-> The forgot-password negative specs never change the password: each one checks that staging refused the password it submitted, and if staging ever accepts one, the test writes that password into `userdata.json` before failing, so later runs can still log in. They request 13 OTPs per run to the account's registered mobile, the login specs trigger 2FA OTPs too, and the reset requests one more.
+> The forgot-password negative specs never change the password: each one checks that staging refused the password it submitted, and if staging ever accepts one, the test writes that password into `userdata.json` before failing, so later runs can still log in. They request 36 OTPs per run to the account's registered mobile, the login specs trigger 2FA OTPs too, and the reset requests one more.
 
 ## Reports and Debugging
 
