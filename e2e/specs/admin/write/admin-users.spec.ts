@@ -1,9 +1,7 @@
+import type { APIRequestContext } from '@playwright/test';
 import { expect, test } from '../../../fixtures/admin-fixtures';
-import type { AdminUserDetails } from '../../../pages/admin/admin-group/admin-user-form.page';
 import type { SaveResult } from '../../../pages/admin/components/user-form.component';
 import {
-  createRole,
-  findRoles,
   getAdminList,
   getAdminUserProfile,
   getFeatures,
@@ -12,9 +10,9 @@ import {
   getUserPermissionIds,
 } from '../../../utils/admin-api';
 import { appConfig } from '../../../utils/config';
-import { monthsAhead } from '../../../utils/date-time';
-import { randomDigits, uniqueSuffix } from '../../../utils/random';
+import { randomDigits } from '../../../utils/random';
 import { findSecrets } from '../../../utils/secret-exposure';
+import { adminTestRole, ensureAdminTestRole, newAdminGroupUser } from './test-users';
 
 // Writes, opt-in only (npm run test:admin-write). Each run creates one permanent admin user,
 // qa_auto_<stamp>@<official_email_domain>, Inactive and expiring next month, then edits only that
@@ -26,23 +24,7 @@ import { findSecrets } from '../../../utils/secret-exposure';
 
 test.describe.configure({ mode: 'serial' });
 
-const roleName = 'QA Auto Admin User Role';
-const stamp = uniqueSuffix().toLowerCase();
-
-const user: AdminUserDetails = {
-  fullName: 'QA Automation Admin',
-  username: `qa_auto_${stamp}@${appConfig.officialEmailDomain}`,
-  password: `Qa!${randomDigits(4)}${stamp}Z`,
-  mobile: `9${randomDigits(9)}`,
-  countries: ['India'],
-  state: 'Delhi',
-  city: 'New Delhi',
-  zipcode: '110001',
-  address: 'QA automation, not a real address',
-  role: roleName,
-  expiresOn: monthsAhead(1),
-  status: 'Inactive',
-};
+const user = newAdminGroupUser();
 
 // The update picks the country again, since the create saves none.
 const edited = {
@@ -54,20 +36,12 @@ const edited = {
   address: 'QA automation, edited',
 };
 
-type Api = Parameters<typeof findRoles>[0];
-
 let createAnswer: SaveResult | undefined;
 // What PUT auth/update-user answered, kept for the check that it leaks no password hash.
 let updateAnswer: SaveResult | undefined;
 type AdminUserRow = { id: number; username: string; status: string; role: string };
 
-async function ensureRole(api: Api): Promise<void> {
-  if (!(await findRoles(api, roleName)).some((role) => role.role === roleName)) {
-    await createRole(api, roleName);
-  }
-}
-
-async function theUser(api: Api): Promise<AdminUserRow> {
+async function theUser(api: APIRequestContext): Promise<AdminUserRow> {
   const [found] = (await getAdminList<AdminUserRow>(api, 'auth/users', { queryterm: user.username })).data.items.filter(
     (row) => row.username === user.username,
   );
@@ -81,7 +55,7 @@ test.describe('Admin Users, writing', () => {
   // Known defect (pinned below): the server saves the user but answers "Something went wrong.", so
   // this test checks what was saved, and keeps the answer for the pinned test.
   test('creates an inactive admin user the list and edit page show', async ({ adminApi, adminUsersPage, adminUserFormPage }) => {
-    await ensureRole(adminApi);
+    await ensureAdminTestRole(adminApi);
     await adminUsersPage.open();
     await adminUsersPage.openCreate();
     await adminUserFormPage.enter(user);
@@ -92,7 +66,7 @@ test.describe('Admin Users, writing', () => {
     await adminUserFormPage.messageDialog.closeIfShown();
     await adminUsersPage.open();
     const results = await adminUsersPage.search<AdminUserRow>(user.username);
-    expect(results.data.items).toEqual([expect.objectContaining({ username: user.username, role: roleName })]);
+    expect(results.data.items).toEqual([expect.objectContaining({ username: user.username, role: adminTestRole })]);
     expect(results.data.items[0].status.toLowerCase()).toBe('inactive');
     await adminUsersPage.table.expectRowsOf(results);
 
