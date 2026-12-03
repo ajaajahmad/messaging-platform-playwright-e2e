@@ -4,6 +4,8 @@ import { ResetPasswordPage } from './reset-password.page';
 import { VerifyOtpPage } from './verify-otp.page';
 
 export class ForgotPasswordPage {
+  private wordListsStatus: Promise<number | undefined> = Promise.resolve(undefined);
+
   readonly verifyOtpPage: VerifyOtpPage;
   readonly resetPasswordPage: ResetPasswordPage;
 
@@ -17,7 +19,7 @@ export class ForgotPasswordPage {
   private readonly mobileInvalid: Locator;
   private readonly errorMessage: Locator;
 
-  constructor(page: Page) {
+  constructor(private readonly page: Page) {
     this.verifyOtpPage = new VerifyOtpPage(page);
     this.resetPasswordPage = new ResetPasswordPage(page);
 
@@ -36,8 +38,18 @@ export class ForgotPasswordPage {
   async reachResetPasswordScreen(account: ForgotPasswordAccount): Promise<void> {
     await this.requestOtp(account.username, account.mobileLast4);
     await this.verifyOtpPage.expectDisplayed();
+    this.wordListsStatus = this.page
+      .waitForResponse((response) => response.url().includes('/auth/password-word-lists'))
+      .then((response) => response.status())
+      .catch(() => undefined);
     await this.verifyOtpPage.submitOtp(account.otp);
     await this.resetPasswordPage.expectDisplayed();
+  }
+
+  // The reset screen fetches its word lists (common passwords, company words, keyboard rows) after
+  // the OTP; without them it doesn't list the keyboard, common or company rules.
+  async expectWordListsLoaded(): Promise<void> {
+    expect(await this.wordListsStatus, 'HTTP status of GET auth/password-word-lists on the reset screen').toBe(200);
   }
 
   async expectDisplayed(): Promise<void> {

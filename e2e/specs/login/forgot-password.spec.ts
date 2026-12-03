@@ -149,6 +149,9 @@ test.describe('Forgot password', () => {
         ['four ascending capitals', 'Hq7#ABCDm9!k', 'sequential'],
         ['four repeated letters', 'Hq7#Lm3%aaaa', 'repeated'],
         ['four repeated digits', 'Hq7#Lm%1111z', 'repeated'],
+      ];
+      // The same, for rules the browser checks against word lists it fetches after the OTP.
+      const wordListCases: [string, string, PasswordRule][] = [
         ['the keyboard run asdfgh', 'Hq7#asdfgh9!', 'keyboardPattern'],
         ['the reversed keyboard run ytrewq', 'Hq7#ytrewq9!', 'keyboardPattern'],
         ['the bottom-row keyboard run zxcvb', 'Hq7#zxcvb9!K', 'keyboardPattern'],
@@ -160,6 +163,20 @@ test.describe('Forgot password', () => {
       for (const [label, password, rule] of serverRefusedCases) {
         test(`refuses a password with ${label}`, async ({ forgotPasswordPage }) => {
           const { resetPasswordPage } = forgotPasswordPage;
+
+          await resetPasswordPage.enterPasswords(password, password);
+          await resetPasswordPage.expectBrokenRules([rule]);
+          await expectResetRefused(resetPasswordPage, password);
+
+          await resetPasswordPage.expectServerRefusal(rule);
+          await resetPasswordPage.expectDisplayed();
+        });
+      }
+
+      for (const [label, password, rule] of wordListCases) {
+        test(`refuses a password with ${label}`, async ({ forgotPasswordPage }) => {
+          const { resetPasswordPage } = forgotPasswordPage;
+          await forgotPasswordPage.expectWordListsLoaded();
 
           await resetPasswordPage.enterPasswords(password, password);
           await resetPasswordPage.expectBrokenRules([rule]);
@@ -190,6 +207,7 @@ test.describe('Forgot password', () => {
           'Add password_company_words to config/qa.properties to run this test.',
         );
         const { resetPasswordPage } = forgotPasswordPage;
+        await forgotPasswordPage.expectWordListsLoaded();
         let password = '';
 
         for (const word of appConfig.passwordCompanyWords) {
@@ -236,6 +254,7 @@ test.describe('Forgot password', () => {
 
       test('shows the strength and every broken rule while typing', async ({ forgotPasswordPage }) => {
         const { resetPasswordPage } = forgotPasswordPage;
+        await forgotPasswordPage.expectWordListsLoaded();
 
         await resetPasswordPage.enterPasswords('Hq7#asdfgh2', '');
         await resetPasswordPage.expectBrokenRules(['minLength', 'keyboardPattern']);
