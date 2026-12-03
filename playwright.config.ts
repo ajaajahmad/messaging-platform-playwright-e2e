@@ -55,6 +55,18 @@ export default defineConfig({
           },
         ]
       : []),
+    // Calls reset-password on the API with passwords the policy must refuse; one the server wrongly
+    // accepts becomes the real password, so this exists only when asked for: npm run test:password-policy.
+    // It needs auth-setup's saved session only to read the account's email.
+    ...(process.env.PASSWORD_POLICY === '1'
+      ? [
+          {
+            name: 'password-policy',
+            dependencies: ['auth-setup'],
+            testMatch: /specs\/password-policy\/.*\.spec\.ts/,
+          },
+        ]
+      : []),
     // Reuses the saved access token while the API accepts it; logs in only when it doesn't.
     {
       name: 'auth-setup',
@@ -64,7 +76,7 @@ export default defineConfig({
       name: browserName,
       dependencies: ['auth-setup'],
       testMatch: /specs\/.*\.spec\.ts/,
-      testIgnore: /specs\/(login|password-reset|admin)\//,
+      testIgnore: /specs\/(login|password-reset|password-policy|admin)\//,
       use: {
         storageState: panelSession.storageStatePath,
       },

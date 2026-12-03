@@ -1,5 +1,6 @@
-import { test } from '../../../fixtures/admin-fixtures';
+import { expect, test } from '../../../fixtures/admin-fixtures';
 import { appConfig } from '../../../utils/config';
+import { browserStorageText, findSecrets, recordApiCalls, responseExposures, urlExposures } from '../../../utils/secret-exposure';
 import { readAdminCredentials } from '../../../utils/test-data';
 
 // The admin account is shared, so a wrong password or OTP is never tried on it: the negative
@@ -68,5 +69,37 @@ test.describe('Admin login validation', () => {
     await adminLoginPage.submitWithEnter();
 
     await adminLoginPage.expectInvalidCredentialsError();
+  });
+});
+
+// Signs in with the real password only, never a wrong one or a wrong OTP.
+test.describe('Admin credential safety', () => {
+  test('gives no session and keeps Organizations closed until the OTP is entered', async ({ page, adminLoginPage }) => {
+    const admin = readAdminCredentials();
+    const calls = recordApiCalls(page);
+
+    await adminLoginPage.openOtpStep(admin.username, admin.password);
+
+    const login = calls.find((call) => call.method === 'POST' && call.path.endsWith('/auth/login'));
+    expect(login, 'the password step should POST auth/login').toBeDefined();
+    expect(login!.responseBody, 'auth/login must not hand out a token before the OTP').not.toMatch(/"(access_)?token"\s*:/i);
+    expect((await page.context().cookies()).map((cookie) => cookie.name)).not.toContain('access-token-admin');
+
+    await page.goto(new URL('#/organizations/listing', appConfig.adminUrl).toString(), { waitUntil: 'domcontentloaded' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await adminLoginPage.expectLoggedOut();
+  });
+
+  test('login returns and stores no password, OTP or password hash', async ({ page, adminLoginPage, organizationsPage }) => {
+    const admin = readAdminCredentials();
+    const secrets = { password: admin.password, otp: admin.otp };
+    const calls = recordApiCalls(page);
+
+    await adminLoginPage.login(admin.username, admin.password, admin.otp);
+    await organizationsPage.expectDisplayed();
+
+    expect(responseExposures(calls, secrets)).toEqual([]);
+    expect(urlExposures(calls, secrets)).toEqual([]);
+    expect(findSecrets(await browserStorageText(page), secrets)).toEqual([]);
   });
 });

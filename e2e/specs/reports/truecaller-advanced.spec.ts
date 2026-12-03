@@ -286,8 +286,6 @@ test.describe('Truecaller Advanced Search via API', () => {
   }
 
   test('lists the sender IDs that sent API messages in the period', async ({ truecallerAdvancedPage }) => {
-    // Staging defect: the Via API lists answer 500 for every field except Status.
-    test.fail(true, 'the Via API option lists fail on staging');
     await truecallerAdvancedPage.open();
     await truecallerAdvancedPage.openViaApi();
 
@@ -301,8 +299,6 @@ test.describe('Truecaller Advanced Search via API', () => {
   });
 
   test('searches by tag and GUID', async ({ truecallerAdvancedPage }) => {
-    // Staging defect: a tag or GUID filter, alone or together, answers 503 "Something went wrong".
-    test.fail(true, 'the Via API search fails on staging when filtered by tag or GUID');
     await truecallerAdvancedPage.open();
     await truecallerAdvancedPage.openViaApi();
     await truecallerAdvancedPage.form.fill('Tags', 'automation');

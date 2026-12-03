@@ -242,8 +242,7 @@ test.describe('Create App Push campaign', () => {
 
     await createPushCampaignPage.clickTestNow();
 
-    // The field takes device tokens, but the message speaks of mobile numbers.
-    await createPushCampaignPage.expectTestTokensError('You can add up to 10 mobile numbers only.');
+    await createPushCampaignPage.expectTestTokensError('You can add up to 10 device tokens only.');
     expect(blocked).toEqual([]);
   });
 

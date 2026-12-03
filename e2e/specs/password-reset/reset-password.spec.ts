@@ -1,7 +1,7 @@
 import { test } from '../../fixtures/test-fixtures';
 import { panelSession, saveAuthState } from '../../utils/auth-state';
 import { appConfig } from '../../utils/config';
-import { generateSimilarPassword } from '../../utils/password';
+import { generatePolicyPassword } from '../../utils/password';
 import {
   clearPendingPassword,
   pendingPasswordPath,
@@ -35,7 +35,7 @@ test.describe('Password reset', () => {
       );
     }
 
-    const newPassword = generateSimilarPassword(account!.password);
+    const newPassword = generatePolicyPassword(account!.username, account!.password);
 
     await page.goto(appConfig.appUrl, { waitUntil: 'domcontentloaded' });
     await loginPage.openForgotPassword();

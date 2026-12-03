@@ -14,6 +14,7 @@ import {
 import { appConfig } from '../../../utils/config';
 import { monthsAhead } from '../../../utils/date-time';
 import { randomDigits, uniqueSuffix } from '../../../utils/random';
+import { findSecrets } from '../../../utils/secret-exposure';
 
 // Writes, opt-in only (npm run test:admin-write). Each run creates one permanent admin user,
 // qa_auto_<stamp>@<official_email_domain>, Inactive and expiring next month, then edits only that
@@ -56,6 +57,8 @@ const edited = {
 type Api = Parameters<typeof findRoles>[0];
 
 let createAnswer: SaveResult | undefined;
+// What PUT auth/update-user answered, kept for the check that it leaks no password hash.
+let updateAnswer: SaveResult | undefined;
 type AdminUserRow = { id: number; username: string; status: string; role: string };
 
 async function ensureRole(api: Api): Promise<void> {
@@ -140,6 +143,7 @@ test.describe('Admin Users, writing', () => {
     await adminUserFormPage.enter(edited);
 
     const updated = await adminUserFormPage.update();
+    updateAnswer = updated;
 
     expect(updated, `server answered: ${updated.message}`).toMatchObject({ success: true });
     await adminUserFormPage.messageDialog.expectShown('Success', 'User Updated Successfully');
@@ -148,6 +152,15 @@ test.describe('Admin Users, writing', () => {
     await adminUsersPage.search(user.username);
     await adminUsersPage.table.clickRowAction(user.username, 'Edit');
     await adminUserFormPage.expectValues({ ...user, ...edited });
+  });
+
+  // Known defect (INF-14705, seen 2026-11-18 and again 2026-12-03): PUT auth/update-user answers with
+  // the user's password hash and salt. Pinned so the serial chain carries on; remove test.fail once fixed.
+  test('the update answer carries no password or password hash', async () => {
+    test.skip(!updateAnswer, 'The update test did not get an answer.');
+    test.fail();
+
+    expect(findSecrets(updateAnswer!.body, {})).toEqual([]);
   });
 
   test('saves a permission for the user', async ({ adminApi, adminUsersPage, permissionsPage }) => {

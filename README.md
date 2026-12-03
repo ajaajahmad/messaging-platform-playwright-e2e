@@ -36,7 +36,10 @@ waba_list_name=<whatsapp-contact-list>
 waba_template_name=<whatsapp-template>
 app_push_device_token=<fcm-test-device-token>
 app_push_recipients_file=<uploaded-app-push-contacts-file>
+password_company_words=<comma-separated-company-names>
 ```
+
+`password_company_words` lists the company names the password policy refuses. The forgot-password test for that rule skips without it. Keep the names here only, never in committed files.
 
 `e2e/test-data/userdata.json`: one or more user rows. The first row is used to log in for all tests; the login spec runs once per row.
 
@@ -79,6 +82,7 @@ npm run test:headed         # all specs, with the browser window open
 npm run test:sms-campaign   # SMS campaign spec only
 npm run test:app-push-send  # App Push send spec: pushes for real (on demand only)
 npm run test:password-reset # change the account password (on demand only)
+npm run test:password-policy # password policy on the reset API; may change the account password (on demand only)
 npm run test:admin          # admin panel specs only
 npm run test:admin-write    # admin write specs: Create and Update User and the Admin group, headed (creates records; on demand only)
 npm run test:ui             # Playwright UI mode
@@ -93,7 +97,7 @@ The `login` project (the login and forgot-password specs) runs alongside, from a
 
 The admin panel has three projects of its own, set up the same way. `admin-auth-setup` saves and reuses the admin session in separate files under `artifacts/.auth/`, with the same 15-minute rule; the admin cookie lasts two hours, and the admin API takes the token without a Bearer prefix. `admin` runs the admin specs with that session, and `admin-login` signs in and out from a clean browser.
 
-> **Note:** the admin specs are read-only, because admin changes reach every account on staging. They open, read and search, and never create, edit, delete or approve anything, or run a forgot or change password flow for the admin user. The negative login cases use a made-up username, so repeated runs can't lock the shared admin account; each run signs in for real once, plus once more when the saved admin session has expired.
+> **Note:** the admin specs are read-only, because admin changes reach every account on staging. They open, read and search, and never create, edit, delete or approve anything, or run a forgot or change password flow for the admin user. The negative login cases use a made-up username, so repeated runs can't lock the shared admin account; each run signs in for real twice (the login test and the credential check, which scans every login response and the browser storage for the password, OTP or a password hash) and stops once at the OTP step, plus once more when the saved admin session has expired.
 
 > **Caution:** the exceptions are Users > Create User, the edit page of the users those specs created, and the Admin group's records of the specs' own (next note), the only admin writes the specs may make. Their specs live in `specs/admin/write/` and run only in the `admin-write` project, which exists with `ADMIN_WRITE=1` (`npm run test:admin-write`, headed). Each run creates two permanent users named `qa_auto_<timestamp>` with `example.com` emails under the Compiled Test organization: one plain, after which the same username is tried again to check it is refused, and one with SMPP enabled. The SMPP account allows binds only from `192.0.2.10`, a documentation-only address, so nothing real can connect with it. The update spec then edits the newest `qa_auto_` user made before it started (company and full name, state, city, zip code, address and session timeout); it never touches mobile or email, which the Approval page queues for approval. Nothing is deleted afterwards, because deleting users is outside what the specs may do.
 
@@ -107,11 +111,15 @@ The admin panel has three projects of its own, set up the same way. `admin-auth-
 
 > **Note:** the SMS campaign spec clicks **Send Now**, so every run creates a campaign on staging. Staging uses a fake SMS setup, so no real messages are delivered. Retries are disabled for this spec so a failure can't create a duplicate campaign.
 
-> **Caution:** `npm run test:password-reset` changes the password of the forgot-password account, which is also the account all tests log in with. It never runs as part of `npm test`, because the reset revokes every token, including the saved one. Run it on its own, not while other tests are running. The spec generates a new password with the same length and character types as the current one, resets it through forgot password, and logs in with it. Only after that login succeeds does it write the new password into `userdata.json` and save the new session, so the next run reuses that token instead of logging in.
+> **Caution:** `npm run test:password-reset` changes the password of the forgot-password account, which is also the account all tests log in with. It never runs as part of `npm test`, because the reset revokes every token, including the saved one. Run it on its own, not while other tests are running. The spec generates a fresh 16-character password that meets the password policy, resets it through forgot password, and logs in with it. Only after that login succeeds does it write the new password into `userdata.json` and save the new session, so the next run reuses that token instead of logging in.
 >
 > Just before clicking Reset, the new password is saved to `e2e/test-data/pending-password.json` (gitignored). If any later step fails, `userdata.json` is left unchanged and the pending file stays, because staging may already have accepted the new password. The next reset then stops until you log in with the pending password, copy it into `userdata.json` if it works, and delete the file.
 >
-> The forgot-password negative specs never change the password: each one checks that staging refused the password it submitted, and if staging ever accepts one, the test writes that password into `userdata.json` before failing, so later runs can still log in. They request 13 OTPs per run to the account's registered mobile, the login specs trigger 2FA OTPs too, and the reset requests one more.
+> The forgot-password negative specs never change the password: each one checks that staging refused the password it submitted, and if staging ever accepts one, the test writes that password into `userdata.json` before failing, so later runs can still log in. They request 36 OTPs per run to the account's registered mobile, the login specs trigger 2FA OTPs too, and the reset requests one more.
+
+> **Caution:** `npm run test:password-policy` (`PASSWORD_POLICY=1`) calls the reset API directly with passwords the policy must refuse, to check the server enforces every rule without the browser: length, character types, restricted characters, an empty password, the reset token, and the username or email ID in the password. A password the server wrongly accepts really becomes the account's password and revokes every token, so the test writes it into `userdata.json` before failing, and the project runs only on demand, on its own. The checks for a mismatched confirm password and for small variations of the current password are `fixme`: the server accepted both on 2026-12-03, so running them would change the password each time.
+>
+> The `login` project's credential-exposure spec checks that login and reset keep the password and OTP out of API responses, URLs, browser storage and cookies, and that no token or session exists between the password and OTP steps. It submits only a password the server refuses, so it never changes the password.
 
 ## Reports and Debugging
 

@@ -294,8 +294,6 @@ test.describe('Truecaller Account MIS via API', () => {
   }
 
   test('lists the accounts with API traffic in the period', async ({ truecallerAccountMisPage }) => {
-    // Staging defect: the Via API lists answer 500 for every field except Status.
-    test.fail(true, 'the Via API option lists fail on staging');
     await truecallerAccountMisPage.open();
     await truecallerAccountMisPage.openViaApi();
 
