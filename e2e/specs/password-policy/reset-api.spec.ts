@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { passwordRules } from '../../pages/login/reset-password.page';
+import { appConfig } from '../../utils/config';
 import { generatePolicyPassword } from '../../utils/password';
 import { PasswordResetApi, verdictMessage, type ApiVerdict } from '../../utils/password-reset-api';
 import { readForgotPasswordAccount, updateUserPassword, type ForgotPasswordAccount } from '../../utils/test-data';
@@ -87,6 +88,28 @@ test.describe('Password policy on the reset API', () => {
 
       await expectRefused(api, account, password, generatePolicyPassword(account.username, password));
     });
+  });
+
+  // The browser lists these but still submits them, so the server is the only real check.
+  test.describe('the server refuses what the browser only lists', () => {
+    const cases: [string, string, string][] = [
+      ['four ascending digits', 'Hq7#Lm1234z!', passwordRules.sequential],
+      ['four descending letters', 'Hq7#dcbaPz9!', passwordRules.sequential],
+      ['four repeated letters', 'Hq7#Lm3%aaaa', passwordRules.repeated],
+      ['the keyboard run asdfgh', 'Hq7#asdfgh9!', passwordRules.keyboardPattern],
+      ['the common word Password', 'Password#7Rt9Wk2Mz', passwordRules.common],
+      ...appConfig.passwordCompanyWords.map(
+        (word, index): [string, string, string] => [`company word ${index + 1}`, `Hq7#${word}9!`, passwordRules.companyWord],
+      ),
+    ];
+
+    for (const [label, password, message] of cases) {
+      test(`refuses a password with ${label}`, async () => {
+        const verdict = await expectRefused(api, currentAccount(), password);
+
+        expect(verdictMessage(verdict)).toContain(message);
+      });
+    }
   });
 
   test.describe('the reset token', () => {
