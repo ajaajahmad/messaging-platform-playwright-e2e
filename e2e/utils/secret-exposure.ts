@@ -4,8 +4,10 @@ import type { Page, Request } from '@playwright/test';
 
 export type RecordedExchange = { method: string; path: string; url: string; requestBody: string; responseBody: string };
 
-// bcrypt ($2a$/$2b$/$2y$), argon2 and PBKDF2-style hashes.
-const passwordHashPattern = /\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}|\$argon2(id|i|d)\$|pbkdf2_sha\d+\$/;
+// bcrypt ($2a$/$2b$/$2y$), argon2 and PBKDF2-style hashes, and long hex digests under a password or
+// salt key (the admin update answer sends a 128-character hex password with its salt).
+const passwordHashPattern =
+  /\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}|\$argon2(id|i|d)\$|pbkdf2_sha\d+\$|"[a-z_]*(password|salt)[a-z_]*"\s*:\s*"[0-9a-f]{32,}"/i;
 
 // Names each secret found in the text: the password itself, the OTP under an OTP-like key, or a
 // password hash. The OTP is matched only by key because a static staging OTP such as 123456 also
