@@ -1,5 +1,10 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { passwordRules, PasswordStrengthComponent, type PasswordRule } from '../components/password-strength.component';
+import {
+  passwordRules,
+  PasswordStrengthComponent,
+  rulePattern,
+  type PasswordRule,
+} from '../components/password-strength.component';
 import { CancelConfirmationDialog } from './cancel-confirmation.dialog';
 
 export class ResetPasswordPage {
@@ -19,7 +24,7 @@ export class ResetPasswordPage {
   private readonly successMessage: Locator;
   private readonly errorMessage: Locator;
 
-  constructor(page: Page) {
+  constructor(private readonly page: Page) {
     this.cancelConfirmationDialog = new CancelConfirmationDialog(page);
     this.passwordStrength = new PasswordStrengthComponent(page);
 
@@ -111,6 +116,36 @@ export class ResetPasswordPage {
 
   async expectServerRefusal(rule: PasswordRule): Promise<void> {
     await expect(this.errorMessage).toHaveText(passwordRules[rule]);
+  }
+
+  // A screen reader reads an input's description with it, so the broken rules should be part of it.
+  async expectNewPasswordDescribedBy(rule: PasswordRule): Promise<void> {
+    await expect(this.newPasswordInput).toHaveAccessibleDescription(rulePattern(rule));
+  }
+
+  // Nothing runs off the side at the current viewport: the page doesn't scroll sideways, and the
+  // heading, both fields, both buttons and the rule list fit inside its width.
+  async expectFitsViewportWidth(): Promise<void> {
+    const { pageWidth, viewportWidth } = await this.page.evaluate(() => ({
+      pageWidth: document.documentElement.scrollWidth,
+      viewportWidth: window.innerWidth,
+    }));
+    expect(pageWidth, 'the page should not scroll sideways').toBeLessThanOrEqual(viewportWidth);
+
+    for (const [name, element] of [
+      ['heading', this.heading],
+      ['New Password', this.newPasswordInput],
+      ['Confirm Password', this.confirmPasswordInput],
+      ['Reset', this.resetButton],
+      ['Cancel', this.cancelButton],
+    ] as const) {
+      const box = await element.boundingBox();
+      expect(box, `${name} should be shown`).not.toBeNull();
+      expect(box!.x, `left edge of ${name}`).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width, `right edge of ${name}`).toBeLessThanOrEqual(viewportWidth);
+    }
+
+    await this.passwordStrength.expectFitsWidth(viewportWidth);
   }
 
   async expectPasswordReuseError(): Promise<void> {
