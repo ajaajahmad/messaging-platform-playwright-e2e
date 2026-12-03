@@ -139,11 +139,7 @@ test.describe('Side navigation', () => {
     });
   }
 
-  // Known defect: one section shows its translation key ("menu.cdp") instead of a label.
-  // This passes while the defect exists and fails once it's fixed: then remove test.fail.
   test('shows a translated label for every section', async ({ sideNav }) => {
-    test.fail(true, 'Staging shows the raw key "menu.cdp" as a nav label.');
-
     const labels = await sideNav.sectionLabels();
     expect(labels.filter((label) => /^[a-z]+(\.[a-z_]+)+$/.test(label))).toEqual([]);
   });
