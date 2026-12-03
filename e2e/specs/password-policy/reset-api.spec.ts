@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { passwordRules } from '../../pages/login/reset-password.page';
+import { passwordRules } from '../../pages/components/password-strength.component';
 import { appConfig } from '../../utils/config';
 import { generatePolicyPassword } from '../../utils/password';
 import { PasswordResetApi, verdictMessage, type ApiVerdict } from '../../utils/password-reset-api';

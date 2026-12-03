@@ -1,5 +1,6 @@
 import { test } from '../../fixtures/test-fixtures';
-import type { PasswordRule, ResetPasswordPage } from '../../pages/login/reset-password.page';
+import type { PasswordRule } from '../../pages/components/password-strength.component';
+import type { ResetPasswordPage } from '../../pages/login/reset-password.page';
 import { appConfig } from '../../utils/config';
 import { readForgotPasswordAccount, updateUserPassword } from '../../utils/test-data';
 
@@ -132,7 +133,7 @@ test.describe('Forgot password', () => {
           const { resetPasswordPage } = forgotPasswordPage;
 
           await resetPasswordPage.enterPasswords(password, password);
-          await resetPasswordPage.expectBrokenRules([rule]);
+          await resetPasswordPage.passwordStrength.expectBrokenRules([rule]);
           await expectResetRefused(resetPasswordPage, password);
 
           await resetPasswordPage.expectInvalidPasswordError();
@@ -165,7 +166,7 @@ test.describe('Forgot password', () => {
           const { resetPasswordPage } = forgotPasswordPage;
 
           await resetPasswordPage.enterPasswords(password, password);
-          await resetPasswordPage.expectBrokenRules([rule]);
+          await resetPasswordPage.passwordStrength.expectBrokenRules([rule]);
           await expectResetRefused(resetPasswordPage, password);
 
           await resetPasswordPage.expectServerRefusal(rule);
@@ -179,7 +180,7 @@ test.describe('Forgot password', () => {
           await forgotPasswordPage.expectWordListsLoaded();
 
           await resetPasswordPage.enterPasswords(password, password);
-          await resetPasswordPage.expectBrokenRules([rule]);
+          await resetPasswordPage.passwordStrength.expectBrokenRules([rule]);
           await expectResetRefused(resetPasswordPage, password);
 
           await resetPasswordPage.expectServerRefusal(rule);
@@ -194,7 +195,7 @@ test.describe('Forgot password', () => {
         for (const character of ';/?:&=+$,') {
           password = `Hq7${character}Lm3Pz9Wk`;
           await resetPasswordPage.enterPasswords(password, password);
-          await resetPasswordPage.expectBrokenRules(['restrictedCharacter']);
+          await resetPasswordPage.passwordStrength.expectBrokenRules(['restrictedCharacter']);
         }
         await expectResetRefused(resetPasswordPage, password);
 
@@ -214,7 +215,7 @@ test.describe('Forgot password', () => {
           for (const casing of [word.toLowerCase(), word[0].toUpperCase() + word.slice(1).toLowerCase()]) {
             password = `Hq7#${casing}9!`;
             await resetPasswordPage.enterPasswords(password, password);
-            await resetPasswordPage.expectRuleBroken('companyWord');
+            await resetPasswordPage.passwordStrength.expectRuleBroken('companyWord');
           }
         }
         await expectResetRefused(resetPasswordPage, password);
@@ -238,7 +239,7 @@ test.describe('Forgot password', () => {
 
           await resetPasswordPage.enterPasswords(password, password);
 
-          await resetPasswordPage.expectNoRulesBroken();
+          await resetPasswordPage.passwordStrength.expectNoRulesBroken();
         });
       }
 
@@ -248,7 +249,7 @@ test.describe('Forgot password', () => {
         for (const character of '#@%*!_-.^()[]{}<>|\\\'"') {
           const password = `Hq7${character}Lm3Pz9Wk`;
           await resetPasswordPage.enterPasswords(password, password);
-          await resetPasswordPage.expectNoRulesBroken();
+          await resetPasswordPage.passwordStrength.expectNoRulesBroken();
         }
       });
 
@@ -257,16 +258,16 @@ test.describe('Forgot password', () => {
         await forgotPasswordPage.expectWordListsLoaded();
 
         await resetPasswordPage.enterPasswords('Hq7#asdfgh2', '');
-        await resetPasswordPage.expectBrokenRules(['minLength', 'keyboardPattern']);
-        await resetPasswordPage.expectStrength('weak');
+        await resetPasswordPage.passwordStrength.expectBrokenRules(['minLength', 'keyboardPattern']);
+        await resetPasswordPage.passwordStrength.expectStrength('weak');
 
         await resetPasswordPage.enterPasswords(valid12, '');
-        await resetPasswordPage.expectNoRulesBroken();
-        await resetPasswordPage.expectStrength('good');
+        await resetPasswordPage.passwordStrength.expectNoRulesBroken();
+        await resetPasswordPage.passwordStrength.expectStrength('good');
 
         await resetPasswordPage.enterPasswords(valid64, '');
-        await resetPasswordPage.expectNoRulesBroken();
-        await resetPasswordPage.expectStrength('strong');
+        await resetPasswordPage.passwordStrength.expectNoRulesBroken();
+        await resetPasswordPage.passwordStrength.expectStrength('strong');
       });
     });
 
