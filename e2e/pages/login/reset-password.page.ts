@@ -1,27 +1,15 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import {
+  passwordRules,
+  PasswordStrengthComponent,
+  rulePattern,
+  type PasswordRule,
+} from '../components/password-strength.component';
 import { CancelConfirmationDialog } from './cancel-confirmation.dialog';
-
-// The rule messages the app lists under New Password as it is typed.
-export const passwordRules = {
-  minLength: 'Password should have minimum 12 characters',
-  maxLength: 'Password should have maximum 64 characters',
-  upperCase: 'Password should have an upper case character',
-  lowerCase: 'Password should have a lower case character',
-  digit: 'Password should have a digit',
-  specialCharacter: 'Password should have a special character',
-  sequential: 'Password should not have sequential characters like 1234 or abcd',
-  repeated: 'Password should not have repeated characters like aaaa or 1111',
-  keyboardPattern: 'Password should not have keyboard patterns like qwerty',
-  common: 'Password is too common or easy to guess',
-  companyWord: 'Password should not contain company related words',
-  restrictedCharacter: 'Restricted characters ;/?:&=+$, are not allowed',
-} as const;
-
-export type PasswordRule = keyof typeof passwordRules;
-export type PasswordStrength = 'weak' | 'fair' | 'good' | 'strong';
 
 export class ResetPasswordPage {
   readonly cancelConfirmationDialog: CancelConfirmationDialog;
+  readonly passwordStrength: PasswordStrengthComponent;
 
   private readonly heading: Locator;
   private readonly newPasswordInput: Locator;
@@ -31,15 +19,14 @@ export class ResetPasswordPage {
   private readonly cancelButton: Locator;
   private readonly invalidPasswordError: Locator;
   private readonly mismatchError: Locator;
-  private readonly brokenRules: Locator;
-  private readonly strengthLabel: Locator;
   private readonly newPasswordRequired: Locator;
   private readonly confirmPasswordRequired: Locator;
   private readonly successMessage: Locator;
   private readonly errorMessage: Locator;
 
-  constructor(page: Page) {
+  constructor(private readonly page: Page) {
     this.cancelConfirmationDialog = new CancelConfirmationDialog(page);
+    this.passwordStrength = new PasswordStrengthComponent(page);
 
     this.heading = page.getByRole('heading', { name: 'Reset your password' });
     this.newPasswordInput = page.getByRole('textbox', { name: 'New Password', exact: true });
@@ -50,8 +37,6 @@ export class ResetPasswordPage {
     this.cancelButton = page.getByRole('button', { name: 'Cancel' });
     this.invalidPasswordError = page.getByText('Password is invalid');
     this.mismatchError = page.getByText('Password must match');
-    this.brokenRules = page.locator('form').getByRole('listitem');
-    this.strengthLabel = page.getByText(/^Password strength: /i);
     this.newPasswordRequired = page.getByText('Password is required', { exact: true });
     // The app spells it 'Pasword'; accept either so fixing the typo doesn't fail the test.
     this.confirmPasswordRequired = page.getByText(/^Confirm Pas{1,2}word is required$/);
@@ -120,24 +105,6 @@ export class ResetPasswordPage {
     await expect(this.confirmPasswordRequired).toBeVisible();
   }
 
-  async expectRuleBroken(rule: PasswordRule): Promise<void> {
-    await expect(this.brokenRules.getByText(passwordRules[rule], { exact: true })).toBeVisible();
-  }
-
-  // Exactly these rules, in any order.
-  async expectBrokenRules(rules: PasswordRule[]): Promise<void> {
-    await expect(this.brokenRules).toHaveCount(rules.length);
-    for (const rule of rules) await this.expectRuleBroken(rule);
-  }
-
-  async expectNoRulesBroken(): Promise<void> {
-    await expect(this.brokenRules).toHaveCount(0);
-  }
-
-  async expectStrength(strength: PasswordStrength): Promise<void> {
-    await expect(this.strengthLabel).toHaveText(new RegExp(`^Password strength: ${strength}$`, 'i'));
-  }
-
   async expectMismatchError(): Promise<void> {
     await expect(this.mismatchError).toBeVisible();
   }
@@ -149,6 +116,36 @@ export class ResetPasswordPage {
 
   async expectServerRefusal(rule: PasswordRule): Promise<void> {
     await expect(this.errorMessage).toHaveText(passwordRules[rule]);
+  }
+
+  // A screen reader reads an input's description with it, so the broken rules should be part of it.
+  async expectNewPasswordDescribedBy(rule: PasswordRule): Promise<void> {
+    await expect(this.newPasswordInput).toHaveAccessibleDescription(rulePattern(rule));
+  }
+
+  // Nothing runs off the side at the current viewport: the page doesn't scroll sideways, and the
+  // heading, both fields, both buttons and the rule list fit inside its width.
+  async expectFitsViewportWidth(): Promise<void> {
+    const { pageWidth, viewportWidth } = await this.page.evaluate(() => ({
+      pageWidth: document.documentElement.scrollWidth,
+      viewportWidth: window.innerWidth,
+    }));
+    expect(pageWidth, 'the page should not scroll sideways').toBeLessThanOrEqual(viewportWidth);
+
+    for (const [name, element] of [
+      ['heading', this.heading],
+      ['New Password', this.newPasswordInput],
+      ['Confirm Password', this.confirmPasswordInput],
+      ['Reset', this.resetButton],
+      ['Cancel', this.cancelButton],
+    ] as const) {
+      const box = await element.boundingBox();
+      expect(box, `${name} should be shown`).not.toBeNull();
+      expect(box!.x, `left edge of ${name}`).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width, `right edge of ${name}`).toBeLessThanOrEqual(viewportWidth);
+    }
+
+    await this.passwordStrength.expectFitsWidth(viewportWidth);
   }
 
   async expectPasswordReuseError(): Promise<void> {

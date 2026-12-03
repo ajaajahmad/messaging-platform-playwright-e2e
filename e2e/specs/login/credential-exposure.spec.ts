@@ -78,8 +78,10 @@ test.describe('Credential exposure', () => {
     await resetPasswordPage.clickReset();
     await resetPasswordPage.expectServerRefusal('sequential');
 
-    const reset = calls.find((call) => call.method === 'POST' && call.path.endsWith('/auth/reset-password'));
-    expect(reset, 'Reset should POST auth/reset-password').toBeDefined();
+    // The recorder stores a call once its body is read, which can be after the snackbar shows.
+    const findReset = () => calls.find((call) => call.method === 'POST' && call.path.endsWith('/auth/reset-password'));
+    await expect.poll(findReset, { message: 'Reset should POST auth/reset-password' }).toBeDefined();
+    const reset = findReset();
     expect(JSON.parse(reset!.requestBody)).toMatchObject({ new_password: refusedPassword });
     expect(urlExposures(calls, { password: refusedPassword, otp: account!.otp })).toEqual([]);
     expect(responseExposures(calls, { password: refusedPassword, otp: account!.otp })).toEqual([]);

@@ -53,3 +53,20 @@ export async function blockPushSends(context: BrowserContext): Promise<BlockedRe
 
   return blocked;
 }
+
+// For the Settings > Password specs in the shared suite, which click Save but must never change the
+// account's password: aborts POST user/settings/change-password and returns the attempts, bodies
+// withheld since they hold passwords. It routes on the context, and the specs must block service
+// workers: on 2026-12-03 the service worker carried this request past a page route, and two probe
+// saves changed the real password.
+export async function blockPasswordChanges(context: BrowserContext): Promise<BlockedRequest[]> {
+  const blocked: BlockedRequest[] = [];
+
+  await context.route(/\/api\/v1\/user\/settings\/change-password$/, async (route) => {
+    const request = route.request();
+    blocked.push({ method: request.method(), path: new URL(request.url()).pathname, body: '(withheld: holds passwords)' });
+    await route.abort();
+  });
+
+  return blocked;
+}

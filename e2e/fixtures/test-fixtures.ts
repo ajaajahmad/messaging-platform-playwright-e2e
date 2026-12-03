@@ -26,6 +26,7 @@ import {
   truecallerSummary,
   whatsAppSummary,
 } from '../pages/reports/summary-report.page';
+import { PasswordSettingsPage } from '../pages/settings/password-settings.page';
 import { CreateSenderIdPage } from '../pages/sms/create-sender-id.page';
 import { CreateSmsCampaignPage } from '../pages/sms/create-sms-campaign.page';
 import { CreateTemplatePage } from '../pages/sms/create-template.page';
@@ -78,6 +79,7 @@ type AppFixtures = {
   pushConfigurationsPage: PushConfigurationsPage;
   createPushIntegrationPage: CreatePushIntegrationPage;
   appPushSummaryPage: SummaryReportPage;
+  passwordSettingsPage: PasswordSettingsPage;
 };
 
 export const test = base.extend<AppFixtures>({
@@ -200,6 +202,9 @@ export const test = base.extend<AppFixtures>({
   },
   appPushSummaryPage: async ({ page }, use) => {
     await use(new SummaryReportPage(page, appPushSummary));
+  },
+  passwordSettingsPage: async ({ page }, use) => {
+    await use(new PasswordSettingsPage(page));
   },
 });
 

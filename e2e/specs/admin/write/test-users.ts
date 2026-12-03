@@ -1,5 +1,12 @@
+import type { APIRequestContext } from '@playwright/test';
+import type { AdminUserDetails } from '../../../pages/admin/admin-group/admin-user-form.page';
 import type { SmppSettings } from '../../../pages/admin/components/user-form.component';
 import type { NewAdminUser } from '../../../pages/admin/users/create-user.page';
+import { createRole, findRoles } from '../../../utils/admin-api';
+import { appConfig } from '../../../utils/config';
+import { monthsAhead } from '../../../utils/date-time';
+import { generatePolicyPassword } from '../../../utils/password';
+import { randomDigits, uniqueSuffix } from '../../../utils/random';
 
 // The users the write specs create, all under the Compiled Test organization and named
 // qa_auto_<timestamp>, so the update specs can tell them from everyone else's.
@@ -35,5 +42,36 @@ export function smppFor(user: NewAdminUser): SmppSettings {
     maxTransmitterSessions: 3,
     maxReceiverSessions: 2,
     maxTransceiverSessions: 1,
+  };
+}
+
+// Admin Users: each spec user holds this role of the specs' own, with no permissions, made the
+// first time a run needs it. With Inactive status as well, the account can do nothing.
+export const adminTestRole = 'QA Auto Admin User Role';
+
+export async function ensureAdminTestRole(api: APIRequestContext): Promise<void> {
+  if (!(await findRoles(api, adminTestRole)).some((role) => role.role === adminTestRole)) {
+    await createRole(api, adminTestRole);
+  }
+}
+
+// An admin user the specs may create: qa_auto_<stamp>@<official_email_domain>, Inactive, expiring
+// next month. Admin users can't be deleted. The password meets the policy and is kept nowhere.
+export function newAdminGroupUser(): AdminUserDetails {
+  const username = `qa_auto_${uniqueSuffix().toLowerCase()}@${appConfig.officialEmailDomain}`;
+
+  return {
+    fullName: 'QA Automation Admin',
+    username,
+    password: generatePolicyPassword(username, ''),
+    mobile: `9${randomDigits(9)}`,
+    countries: ['India'],
+    state: 'Delhi',
+    city: 'New Delhi',
+    zipcode: '110001',
+    address: 'QA automation, not a real address',
+    role: adminTestRole,
+    expiresOn: monthsAhead(1),
+    status: 'Inactive',
   };
 }
