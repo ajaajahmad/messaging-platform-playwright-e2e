@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { PasswordStrengthComponent } from '../../components/password-strength.component';
 import { MessageDialog } from '../components/message.dialog';
 import { readSaveResult, type SaveResult, UserForm } from '../components/user-form.component';
 
@@ -23,6 +24,8 @@ export type AdminUserDetails = {
 export class AdminUserFormPage {
   readonly form: UserForm;
   readonly messageDialog: MessageDialog;
+  // The user panel's rule list, if the admin panel shows it under Password; as of 2026-12-03 it doesn't.
+  readonly passwordStrength: PasswordStrengthComponent;
 
   private readonly page: Page;
   private readonly heading: Locator;
@@ -34,6 +37,7 @@ export class AdminUserFormPage {
     this.page = page;
     this.form = new UserForm(page);
     this.messageDialog = new MessageDialog(page);
+    this.passwordStrength = new PasswordStrengthComponent(page);
     this.heading = page.getByRole('heading', { name: 'User', exact: true, level: 1 });
     this.saveButton = page.getByRole('button', { name: 'Save', exact: true });
     this.updateButton = page.getByRole('button', { name: 'Update', exact: true });
