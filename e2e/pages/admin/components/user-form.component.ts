@@ -13,7 +13,8 @@ export type SmppSettings = {
 
 export type SmppField = keyof SmppSettings;
 
-export type SaveResult = { status: number; success: boolean; message: string };
+// body is the raw response text, for checks on what the server sends back.
+export type SaveResult = { status: number; success: boolean; message: string; body: string };
 
 // The SMPP inputs, by the field names GET users/form/input gives them. The schema marks all six
 // disabled on create and on edit; Enable SMPP is what should unlock them.
@@ -281,7 +282,14 @@ export class UserForm {
 // What the server said to a save; the page itself shows nothing for some failures. A refused
 // save says only "Http Exception" and names the reasons per field under data.errors.
 export async function readSaveResult(response: Response): Promise<SaveResult> {
-  const body = (await response.json().catch(() => ({}))) as {
+  const text = await response.text().catch(() => '');
+  const body = (() => {
+    try {
+      return JSON.parse(text);
+    } catch {
+      return {};
+    }
+  })() as {
     success?: boolean;
     message?: string;
     data?: { errors?: Record<string, string> };
@@ -291,6 +299,7 @@ export async function readSaveResult(response: Response): Promise<SaveResult> {
     status: response.status(),
     success: body.success === true,
     message: [body.message ?? '', ...reasons].filter(Boolean).join(': '),
+    body: text,
   };
 }
 
