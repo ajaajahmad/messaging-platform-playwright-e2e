@@ -134,10 +134,12 @@ test.describe('Forgot password', () => {
         await resetPasswordPage.passwordChecklist.expectUnmet(['minLength', 'upperCase', 'digit', 'specialCharacter']);
       });
 
-      // Each breaks one rule the checklist names, so the checklist marks only that rule.
-      const checklistCases = [...browserBlockedCases, ...serverRefusedCases, ...wordListCases].filter(([, , rule]) =>
-        checklistRuleFor(rule),
-      );
+      // Each breaks one rule the checklist names, so the checklist marks only that rule. Since the
+      // evening of 2026-12-04, ~ is a restricted character and doesn't count as the special one.
+      const checklistCases = [
+        ...[...browserBlockedCases, ...serverRefusedCases, ...wordListCases].filter(([, , rule]) => checklistRuleFor(rule)),
+        ['~ as its only special character', 'Hq7~Lm3Pz9Wk', 'specialCharacter'] as const,
+      ];
 
       for (const [label, password, rule] of checklistCases) {
         test(`refuses a password with ${label}`, async ({ forgotPasswordPage }) => {
@@ -170,18 +172,23 @@ test.describe('Forgot password', () => {
         await resetPasswordPage.expectRequirementsNotMet();
       });
 
-      // The checklist has no entry for these, so it shows every rule met, yet Reset refuses them and
-      // asks the user to review highlighted rules.
-      const uncheckedCases: [string, string][] = [
-        ...[...browserBlockedCases, ...serverRefusedCases]
-          .filter(([, , rule]) => !checklistRuleFor(rule))
-          .map(([label, password]): [string, string] => [label, password]),
-        ['~ as its only special character', 'Hq7~Lm3Pz9Wk'],
-        ...appConfig.passwordCompanyWords.flatMap((word, index): [string, string][] => [
-          [`company word ${index + 1} in lower case`, `Hq7#${word.toLowerCase()}9!`],
-          [`company word ${index + 1} capitalised`, `Hq7#${word[0].toUpperCase()}${word.slice(1).toLowerCase()}9!`],
-        ]),
-      ];
+      // Both fields stop at 64 characters, so a longer password is cut to its first 64, which may
+      // be valid. Never click Reset here: it would set that password.
+      test('stops both fields at 64 characters', async ({ forgotPasswordPage }) => {
+        const { resetPasswordPage } = forgotPasswordPage;
+        const [, password] = browserBlockedCases.find(([, , rule]) => rule === 'maxLength')!;
+
+        await resetPasswordPage.enterPasswords(password, password);
+
+        await resetPasswordPage.expectPasswordsCappedAt(64);
+      });
+
+      // The checklist has no entry for company words, so it shows every rule met, yet Reset refuses
+      // them and asks the user to review highlighted rules.
+      const uncheckedCases: [string, string][] = appConfig.passwordCompanyWords.flatMap((word, index): [string, string][] => [
+        [`company word ${index + 1} in lower case`, `Hq7#${word.toLowerCase()}9!`],
+        [`company word ${index + 1} capitalised`, `Hq7#${word[0].toUpperCase()}${word.slice(1).toLowerCase()}9!`],
+      ]);
 
       for (const [label, password] of uncheckedCases) {
         test(`refuses a password with ${label}`, async ({ forgotPasswordPage }) => {
