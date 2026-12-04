@@ -27,17 +27,17 @@ test.describe('Reset password screen', () => {
     test('ties the rule list to New Password', async ({ forgotPasswordPage }) => {
       test.fail(true, 'New Password has no aria-describedby, so screen readers do not read the rules with it.');
       const { resetPasswordPage } = forgotPasswordPage;
-      await resetPasswordPage.enterPasswords('abc', '');
+      await resetPasswordPage.typeNewPassword('abc');
 
       await resetPasswordPage.expectNewPasswordDescribedBy('minLength');
     });
 
     test('announces the rules as they change', async ({ forgotPasswordPage }) => {
-      test.fail(true, 'The rule list is not in a live region, so changes are not announced.');
+      test.fail(true, 'The checklist is not in a live region, so changes are not announced.');
       const { resetPasswordPage } = forgotPasswordPage;
-      await resetPasswordPage.enterPasswords('abc', '');
+      await resetPasswordPage.typeNewPassword('abc');
 
-      await resetPasswordPage.passwordStrength.expectAnnouncedOnChange();
+      await resetPasswordPage.passwordChecklist.expectAnnouncedOnChange();
     });
   });
 
@@ -45,27 +45,28 @@ test.describe('Reset password screen', () => {
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
 
-    test('fits the screen with the rule list showing', async ({ forgotPasswordPage }) => {
+    test('fits the screen with the checklist showing', async ({ forgotPasswordPage }) => {
       const { resetPasswordPage } = forgotPasswordPage;
 
-      await resetPasswordPage.enterPasswords('abc', '');
-      await resetPasswordPage.passwordStrength.expectBrokenRules(['minLength', 'upperCase', 'digit', 'specialCharacter']);
+      await resetPasswordPage.typeNewPassword('abc');
+      await resetPasswordPage.passwordChecklist.expectUnmet(['minLength', 'upperCase', 'digit', 'specialCharacter']);
 
       await resetPasswordPage.expectFitsViewportWidth();
     });
 
     test('blocks a password that breaks a rule', async ({ forgotPasswordPage }) => {
       const { resetPasswordPage } = forgotPasswordPage;
-      const [, password, rule] = browserBlockedCases[0];
+      const [, password] = browserBlockedCases[0];
+      await resetPasswordPage.typeNewPassword(password);
+      await resetPasswordPage.passwordChecklist.expectUnmet(['minLength']);
       await resetPasswordPage.enterPasswords(password, password);
-      await resetPasswordPage.passwordStrength.expectBrokenRules([rule]);
 
       if ((await resetPasswordPage.submitReset()) === 'accepted') {
         updateUserPassword(account!.username, password);
         throw new Error('Staging accepted a password it should refuse. userdata.json now holds that password.');
       }
 
-      await resetPasswordPage.expectInvalidPasswordError();
+      await resetPasswordPage.expectRequirementsNotMet();
       await resetPasswordPage.expectDisplayed();
     });
   });

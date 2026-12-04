@@ -67,8 +67,8 @@ test.describe('Credential exposure', () => {
   test('the reset request carries the new password only in its body', async ({ page, loginPage, forgotPasswordPage }) => {
     const account = readForgotPasswordAccount();
     test.skip(!account, 'Add mobile_last_four_digits and one_time_password to a userdata.json row to run this test.');
-    // Four ascending digits: the browser submits it and the server refuses it, so nothing changes.
-    const refusedPassword = 'Hq7#Lm1234z!';
+    // The username: the browser can't check it and submits it, and the server refuses it, so nothing changes.
+    const refusedPassword = `Hq7#${account!.username}9!`;
     const { resetPasswordPage } = forgotPasswordPage;
     const calls = recordApiCalls(page);
 
@@ -76,7 +76,7 @@ test.describe('Credential exposure', () => {
     await forgotPasswordPage.reachResetPasswordScreen(account!);
     await resetPasswordPage.enterPasswords(refusedPassword, refusedPassword);
     await resetPasswordPage.clickReset();
-    await resetPasswordPage.expectServerRefusal('sequential');
+    await resetPasswordPage.expectServerRefusal('Password should not contain your username or email id');
 
     // The recorder stores a call once its body is read, which can be after the snackbar shows.
     const findReset = () => calls.find((call) => call.method === 'POST' && call.path.endsWith('/auth/reset-password'));

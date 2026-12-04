@@ -1,15 +1,18 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import {
-  passwordRules,
-  PasswordStrengthComponent,
-  rulePattern,
-  type PasswordRule,
-} from '../components/password-strength.component';
+import { checklistRules, PasswordChecklistComponent, type ChecklistRule } from '../components/password-checklist.component';
+import { PasswordStrengthComponent } from '../components/password-strength.component';
 import { CancelConfirmationDialog } from './cancel-confirmation.dialog';
+
+// What the banner says when the browser refuses a password; a server refusal shows the server's
+// message under the same title instead.
+const requirementsNotMet = 'Your new password does not meet the security requirements. Please review the highlighted rules.';
 
 export class ResetPasswordPage {
   readonly cancelConfirmationDialog: CancelConfirmationDialog;
+  // The strength label under New Password.
   readonly passwordStrength: PasswordStrengthComponent;
+  // The rule checklist, shown while New Password has focus.
+  readonly passwordChecklist: PasswordChecklistComponent;
 
   private readonly heading: Locator;
   private readonly newPasswordInput: Locator;
@@ -17,16 +20,17 @@ export class ResetPasswordPage {
   private readonly newPasswordVisibilityToggle: Locator;
   private readonly resetButton: Locator;
   private readonly cancelButton: Locator;
-  private readonly invalidPasswordError: Locator;
   private readonly mismatchError: Locator;
   private readonly newPasswordRequired: Locator;
   private readonly confirmPasswordRequired: Locator;
   private readonly successMessage: Locator;
-  private readonly errorMessage: Locator;
+  private readonly errorBanner: Locator;
+  private readonly errorBannerMessage: Locator;
 
   constructor(private readonly page: Page) {
     this.cancelConfirmationDialog = new CancelConfirmationDialog(page);
     this.passwordStrength = new PasswordStrengthComponent(page);
+    this.passwordChecklist = new PasswordChecklistComponent(page);
 
     this.heading = page.getByRole('heading', { name: 'Reset your password' });
     this.newPasswordInput = page.getByRole('textbox', { name: 'New Password', exact: true });
@@ -35,17 +39,26 @@ export class ResetPasswordPage {
     this.newPasswordVisibilityToggle = page.getByRole('button', { name: 'Hide password' });
     this.resetButton = page.getByRole('button', { name: 'Reset' });
     this.cancelButton = page.getByRole('button', { name: 'Cancel' });
-    this.invalidPasswordError = page.getByText('Password is invalid');
     this.mismatchError = page.getByText('Password must match');
     this.newPasswordRequired = page.getByText('Password is required', { exact: true });
     // The app spells it 'Pasword'; accept either so fixing the typo doesn't fail the test.
     this.confirmPasswordRequired = page.getByText(/^Confirm Pas{1,2}word is required$/);
     this.successMessage = page.getByText('Password changed successfully');
-    this.errorMessage = page.locator('[matsnackbarlabel]');
+    this.errorBanner = page.getByRole('alert').filter({ hasText: 'Unable to reset password' });
+    this.errorBannerMessage = this.errorBanner.locator('.error-banner-message');
   }
 
   async expectDisplayed(): Promise<void> {
     await expect(this.heading).toBeVisible();
+  }
+
+  // Clicks into New Password and types, leaving the focus there so the checklist stays open. The
+  // checklist opens on a click, not on a focus from script. On a narrow screen the empty field's
+  // floating label covers the click point; a tap there lands on the label, which passes the click
+  // to its input, so the click is forced rather than refused.
+  async typeNewPassword(password: string): Promise<void> {
+    await this.newPasswordInput.click({ force: true });
+    await this.newPasswordInput.fill(password);
   }
 
   // Leaves the confirm field afterwards: the app only checks for a mismatch on blur.
@@ -60,15 +73,12 @@ export class ResetPasswordPage {
   }
 
   // Clicks Reset and waits for the app's verdict. Every refusal shows an error and keeps this
-  // screen open; acceptance shows the success message. The rule list is left out: it shows while
-  // typing, before any verdict, and some broken rules still let the form submit.
+  // screen open; acceptance shows the success message. The checklist is left out: it shows while
+  // typing, before any verdict.
   async submitReset(): Promise<'accepted' | 'refused'> {
     await this.resetButton.click();
 
-    const refusal = this.invalidPasswordError
-      .or(this.mismatchError)
-      .or(this.newPasswordRequired)
-      .or(this.errorMessage);
+    const refusal = this.errorBanner.or(this.mismatchError).or(this.newPasswordRequired);
     await expect(refusal.or(this.successMessage).first()).toBeVisible();
 
     return (await this.successMessage.isVisible()) ? 'accepted' : 'refused';
@@ -83,8 +93,10 @@ export class ResetPasswordPage {
     await this.cancelConfirmationDialog.confirm();
   }
 
-  async expectInvalidPasswordError(): Promise<void> {
-    await expect(this.invalidPasswordError).toBeVisible();
+  // The browser's refusal: the banner, pointing at the checklist.
+  async expectRequirementsNotMet(): Promise<void> {
+    await expect(this.errorBanner).toContainText('Unable to reset password');
+    await expect(this.errorBannerMessage).toHaveText(requirementsNotMet);
   }
 
   // The field is flagged on blur, but the message only shows after Reset.
@@ -114,17 +126,20 @@ export class ResetPasswordPage {
     await expect(this.heading).toBeHidden();
   }
 
-  async expectServerRefusal(rule: PasswordRule): Promise<void> {
-    await expect(this.errorMessage).toHaveText(passwordRules[rule]);
+  // The server's refusal, shown in the banner under the same title.
+  async expectServerRefusal(message: string): Promise<void> {
+    await expect(this.errorBanner).toContainText('Unable to reset password');
+    await expect(this.errorBannerMessage).toHaveText(message);
   }
 
-  // A screen reader reads an input's description with it, so the broken rules should be part of it.
-  async expectNewPasswordDescribedBy(rule: PasswordRule): Promise<void> {
-    await expect(this.newPasswordInput).toHaveAccessibleDescription(rulePattern(rule));
+  // A screen reader reads an input's description with it, so the checklist should be part of it.
+  async expectNewPasswordDescribedBy(rule: ChecklistRule): Promise<void> {
+    const text = checklistRules[rule].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    await expect(this.newPasswordInput).toHaveAccessibleDescription(new RegExp(text));
   }
 
   // Nothing runs off the side at the current viewport: the page doesn't scroll sideways, and the
-  // heading, both fields, both buttons and the rule list fit inside its width.
+  // heading, both fields, both buttons, the strength label and the checklist fit inside its width.
   async expectFitsViewportWidth(): Promise<void> {
     const { pageWidth, viewportWidth } = await this.page.evaluate(() => ({
       pageWidth: document.documentElement.scrollWidth,
@@ -146,9 +161,10 @@ export class ResetPasswordPage {
     }
 
     await this.passwordStrength.expectFitsWidth(viewportWidth);
+    await this.passwordChecklist.expectFitsWidth(viewportWidth);
   }
 
   async expectPasswordReuseError(): Promise<void> {
-    await expect(this.errorMessage).toHaveText('Your new password cannot be same as last 3 passwords');
+    await this.expectServerRefusal('Your new password cannot be same as last 3 passwords');
   }
 }

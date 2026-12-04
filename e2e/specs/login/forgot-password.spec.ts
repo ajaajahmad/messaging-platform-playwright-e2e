@@ -1,5 +1,6 @@
 import { test } from '../../fixtures/test-fixtures';
 import type { ResetPasswordPage } from '../../pages/login/reset-password.page';
+import { checklistRuleFor } from '../../pages/components/password-checklist.component';
 import { appConfig } from '../../utils/config';
 import { readForgotPasswordAccount, updateUserPassword } from '../../utils/test-data';
 import {
@@ -9,7 +10,6 @@ import {
   restrictedCharacters,
   serverRefusedCases,
   strengthSteps,
-  withRestrictedCharacter,
   wordListCases,
 } from '../password-samples';
 
@@ -121,91 +121,127 @@ test.describe('Forgot password', () => {
       await resetPasswordPage.expectDisplayed();
     });
 
-    // Each password below breaks exactly one rule, so the rule list shows only that message.
+    // Since 2026-12-04 the screen shows a checklist of every rule while New Password has focus, and
+    // refuses a password that breaks one with a banner, without sending it. Only rules the browser
+    // can't check, like the username, reach the server, whose refusal shows in the same banner.
     test.describe('Password policy', () => {
-      for (const [label, password, rule] of browserBlockedCases) {
+      test('shows every rule while New Password has focus', async ({ forgotPasswordPage }) => {
+        const { resetPasswordPage } = forgotPasswordPage;
+
+        await resetPasswordPage.typeNewPassword('abc');
+
+        await resetPasswordPage.passwordChecklist.expectShown();
+        await resetPasswordPage.passwordChecklist.expectUnmet(['minLength', 'upperCase', 'digit', 'specialCharacter']);
+      });
+
+      // Each breaks one rule the checklist names, so the checklist marks only that rule.
+      const checklistCases = [...browserBlockedCases, ...serverRefusedCases, ...wordListCases].filter(([, , rule]) =>
+        checklistRuleFor(rule),
+      );
+
+      for (const [label, password, rule] of checklistCases) {
         test(`refuses a password with ${label}`, async ({ forgotPasswordPage }) => {
           const { resetPasswordPage } = forgotPasswordPage;
+          if (wordListCases.some(([, sample]) => sample === password)) await forgotPasswordPage.expectWordListsLoaded();
 
+          await resetPasswordPage.typeNewPassword(password);
+          await resetPasswordPage.passwordChecklist.expectUnmet([checklistRuleFor(rule)!]);
           await resetPasswordPage.enterPasswords(password, password);
-          await resetPasswordPage.passwordStrength.expectBrokenRules([rule]);
           await expectResetRefused(resetPasswordPage, password);
 
-          await resetPasswordPage.expectInvalidPasswordError();
+          await resetPasswordPage.expectRequirementsNotMet();
           await resetPasswordPage.expectDisplayed();
         });
       }
 
-      for (const [label, password, rule] of serverRefusedCases) {
-        test(`refuses a password with ${label}`, async ({ forgotPasswordPage }) => {
-          const { resetPasswordPage } = forgotPasswordPage;
-
-          await resetPasswordPage.enterPasswords(password, password);
-          await resetPasswordPage.passwordStrength.expectBrokenRules([rule]);
-          await expectResetRefused(resetPasswordPage, password);
-
-          await resetPasswordPage.expectServerRefusal(rule);
-          await resetPasswordPage.expectDisplayed();
-        });
-      }
-
-      for (const [label, password, rule] of wordListCases) {
-        test(`refuses a password with ${label}`, async ({ forgotPasswordPage }) => {
-          const { resetPasswordPage } = forgotPasswordPage;
-          await forgotPasswordPage.expectWordListsLoaded();
-
-          await resetPasswordPage.enterPasswords(password, password);
-          await resetPasswordPage.passwordStrength.expectBrokenRules([rule]);
-          await expectResetRefused(resetPasswordPage, password);
-
-          await resetPasswordPage.expectServerRefusal(rule);
-          await resetPasswordPage.expectDisplayed();
-        });
-      }
-
+      // A restricted character makes the special character count as missing, even beside an allowed one.
       test('refuses each restricted character', async ({ forgotPasswordPage }) => {
         const { resetPasswordPage } = forgotPasswordPage;
         let password = '';
 
         for (const character of restrictedCharacters) {
-          password = withRestrictedCharacter(character);
-          await resetPasswordPage.enterPasswords(password, password);
-          await resetPasswordPage.passwordStrength.expectBrokenRules(['restrictedCharacter']);
+          password = `Hq7#${character}Lm3Pz9W`;
+          await resetPasswordPage.typeNewPassword(password);
+          await resetPasswordPage.passwordChecklist.expectUnmet(['specialCharacter']);
         }
+        await resetPasswordPage.enterPasswords(password, password);
         await expectResetRefused(resetPasswordPage, password);
 
-        await resetPasswordPage.expectInvalidPasswordError();
+        await resetPasswordPage.expectRequirementsNotMet();
       });
 
-      test('refuses company words in any case', async ({ forgotPasswordPage }) => {
-        test.skip(
-          appConfig.passwordCompanyWords.length === 0,
-          'Add password_company_words to config/qa.properties to run this test.',
-        );
-        const { resetPasswordPage } = forgotPasswordPage;
-        await forgotPasswordPage.expectWordListsLoaded();
-        let password = '';
+      // The checklist has no entry for these, so it shows every rule met, yet Reset refuses them and
+      // asks the user to review highlighted rules.
+      const uncheckedCases: [string, string][] = [
+        ...[...browserBlockedCases, ...serverRefusedCases]
+          .filter(([, , rule]) => !checklistRuleFor(rule))
+          .map(([label, password]): [string, string] => [label, password]),
+        ['~ as its only special character', 'Hq7~Lm3Pz9Wk'],
+        ...appConfig.passwordCompanyWords.flatMap((word, index): [string, string][] => [
+          [`company word ${index + 1} in lower case`, `Hq7#${word.toLowerCase()}9!`],
+          [`company word ${index + 1} capitalised`, `Hq7#${word[0].toUpperCase()}${word.slice(1).toLowerCase()}9!`],
+        ]),
+      ];
 
-        for (const word of appConfig.passwordCompanyWords) {
-          for (const casing of [word.toLowerCase(), word[0].toUpperCase() + word.slice(1).toLowerCase()]) {
-            password = `Hq7#${casing}9!`;
-            await resetPasswordPage.enterPasswords(password, password);
-            await resetPasswordPage.passwordStrength.expectRuleBroken('companyWord');
-          }
-        }
+      for (const [label, password] of uncheckedCases) {
+        test(`refuses a password with ${label}`, async ({ forgotPasswordPage }) => {
+          const { resetPasswordPage } = forgotPasswordPage;
+          await forgotPasswordPage.expectWordListsLoaded();
+
+          await resetPasswordPage.enterPasswords(password, password);
+          await expectResetRefused(resetPasswordPage, password);
+
+          await resetPasswordPage.expectRequirementsNotMet();
+        });
+
+        // Found 2026-12-04, not raised in Jira yet. Pinned: passes while the defect exists and fails
+        // once it's fixed; then remove test.fail.
+        test(`marks a broken rule for a password with ${label}`, async ({ forgotPasswordPage }) => {
+          test.fail(true, 'The checklist has no entry for this rule and shows every rule met.');
+          const { resetPasswordPage } = forgotPasswordPage;
+          await forgotPasswordPage.expectWordListsLoaded();
+
+          await resetPasswordPage.typeNewPassword(password);
+
+          await resetPasswordPage.passwordChecklist.expectSomeRuleUnmet();
+        });
+      }
+
+      // Found 2026-12-04, not raised in Jira yet. The banner says "Please review the highlighted
+      // rules", but the checklist closes with New Password's focus, so none are in view.
+      test('keeps the broken rules in view after a refused Reset', async ({ forgotPasswordPage }) => {
+        test.fail(true, 'The checklist is hidden once New Password loses focus.');
+        const { resetPasswordPage } = forgotPasswordPage;
+        const [, password] = browserBlockedCases[0];
+        await resetPasswordPage.enterPasswords(password, password);
+        await expectResetRefused(resetPasswordPage, password);
+        await resetPasswordPage.expectRequirementsNotMet();
+
+        await resetPasswordPage.passwordChecklist.expectShown();
+      });
+
+      // The browser can't check this rule, so the password reaches the server, which refuses it.
+      test('shows the server refusal for a password containing the username', async ({ forgotPasswordPage }) => {
+        const { resetPasswordPage } = forgotPasswordPage;
+        const password = `Hq7#${account!.username}9!`;
+
+        await resetPasswordPage.typeNewPassword(password);
+        await resetPasswordPage.passwordChecklist.expectAllMet();
+        await resetPasswordPage.enterPasswords(password, password);
         await expectResetRefused(resetPasswordPage, password);
 
-        await resetPasswordPage.expectServerRefusal('companyWord');
+        await resetPasswordPage.expectServerRefusal('Password should not contain your username or email id');
       });
 
       // These type a valid password and never click Reset, which would change it.
       for (const [label, password] of acceptedCases) {
         test(`allows a password with ${label}`, async ({ forgotPasswordPage }) => {
           const { resetPasswordPage } = forgotPasswordPage;
+          await forgotPasswordPage.expectWordListsLoaded();
 
-          await resetPasswordPage.enterPasswords(password, password);
+          await resetPasswordPage.typeNewPassword(password);
 
-          await resetPasswordPage.passwordStrength.expectNoRulesBroken();
+          await resetPasswordPage.passwordChecklist.expectAllMet();
         });
       }
 
@@ -213,26 +249,25 @@ test.describe('Forgot password', () => {
         const { resetPasswordPage } = forgotPasswordPage;
 
         for (const character of allowedSpecialCharacters) {
-          const password = `Hq7${character}Lm3Pz9Wk`;
-          await resetPasswordPage.enterPasswords(password, password);
-          await resetPasswordPage.passwordStrength.expectNoRulesBroken();
+          await resetPasswordPage.typeNewPassword(`Hq7${character}Lm3Pz9Wk`);
+          await resetPasswordPage.passwordChecklist.expectAllMet();
         }
       });
 
-      test('shows the strength and every broken rule while typing', async ({ forgotPasswordPage }) => {
+      test('shows the strength and the unmet rules while typing', async ({ forgotPasswordPage }) => {
         const { resetPasswordPage } = forgotPasswordPage;
         await forgotPasswordPage.expectWordListsLoaded();
 
-        await resetPasswordPage.enterPasswords(strengthSteps.weak.password, '');
-        await resetPasswordPage.passwordStrength.expectBrokenRules(strengthSteps.weak.brokenRules);
+        await resetPasswordPage.typeNewPassword(strengthSteps.weak.password);
+        await resetPasswordPage.passwordChecklist.expectUnmet(strengthSteps.weak.brokenRules.map((rule) => checklistRuleFor(rule)!));
         await resetPasswordPage.passwordStrength.expectStrength('weak');
 
-        await resetPasswordPage.enterPasswords(strengthSteps.good, '');
-        await resetPasswordPage.passwordStrength.expectNoRulesBroken();
+        await resetPasswordPage.typeNewPassword(strengthSteps.good);
+        await resetPasswordPage.passwordChecklist.expectAllMet();
         await resetPasswordPage.passwordStrength.expectStrength('good');
 
-        await resetPasswordPage.enterPasswords(strengthSteps.strong, '');
-        await resetPasswordPage.passwordStrength.expectNoRulesBroken();
+        await resetPasswordPage.typeNewPassword(strengthSteps.strong);
+        await resetPasswordPage.passwordChecklist.expectAllMet();
         await resetPasswordPage.passwordStrength.expectStrength('strong');
       });
     });

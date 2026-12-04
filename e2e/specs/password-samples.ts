@@ -6,7 +6,7 @@ import type { PasswordRule } from '../pages/components/password-strength.compone
 export const valid12 = 'Hq7#Lm3%Pz9!';
 export const valid64 = 'Hq7#Lm3%Pz9!Wk4@'.repeat(4);
 
-// The browser blocks these on Save or Reset and sends nothing.
+// Length and character classes: the browser refuses these on Save or Reset and sends nothing.
 export const browserBlockedCases: [string, string, PasswordRule][] = [
   ['11 characters', 'Hq7#Lm3%Pz9', 'minLength'],
   ['65 characters', `${valid64}X`, 'maxLength'],
@@ -16,7 +16,8 @@ export const browserBlockedCases: [string, string, PasswordRule][] = [
   ['no special character', 'Hq7Lm3Pz9Wk4', 'specialCharacter'],
 ];
 
-// The browser lists these rules but still submits; the server refuses with the same message.
+// Sequential and repeated runs. Settings > Password lists them and leaves the verdict to the server;
+// the reset screen refuses them in the browser since 2026-12-04.
 export const serverRefusedCases: [string, string, PasswordRule][] = [
   ['four ascending digits', 'Hq7#Lm1234z!', 'sequential'],
   ['four descending digits', 'Hq7#Lm4321z!', 'sequential'],
