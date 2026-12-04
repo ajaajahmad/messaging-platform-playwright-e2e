@@ -1,8 +1,9 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { PasswordRule } from './password-strength.component';
 
-// The rules the reset screen's checklist names, from 2026-12-04. The checklist has no entry for
-// the maximum length, repeated characters, company words or restricted characters.
+// The rules the reset screen's checklist names, as of the evening of 2026-12-04. It has no entry
+// for company words; the fields stop input at 64 characters instead of listing a maximum, and the
+// restricted characters, ~ among them, are a note under the special character.
 export const checklistRules = {
   minLength: 'Minimum 12 characters',
   upperCase: 'One upper case',
@@ -12,6 +13,7 @@ export const checklistRules = {
   keyboardPattern: 'Avoid predictable keyboard patterns',
   common: 'Avoid commonly used passwords',
   sequential: 'Avoid sequential characters (e.g., 1234 or abcd).',
+  repeated: 'Avoid repeated characters (e.g., aaaa or 1111).',
 } as const;
 
 export type ChecklistRule = keyof typeof checklistRules;
@@ -29,7 +31,7 @@ export class PasswordChecklistComponent {
 
   constructor(page: Page) {
     this.root = page.locator('.password-hints');
-    this.excludedCharactersNote = this.root.getByText(/^\(excluding ; \/ \? :\s+& = \+ \$ ,\)$/);
+    this.excludedCharactersNote = this.root.getByText(/^\(excluding ;\s+\/\s+\?\s+:\s+&\s+=\s+\+\s+\$\s+,\s+~\)$/);
   }
 
   async expectShown(): Promise<void> {
