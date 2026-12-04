@@ -21,8 +21,8 @@ test.describe('Reset password screen', () => {
     await forgotPasswordPage.reachResetPasswordScreen(account!);
   });
 
-  // Found 2026-12-03 and not raised in Jira yet. Pinned: each passes while the defect exists and
-  // fails once it's fixed; then remove test.fail.
+  // INF-14788. Pinned: each passes while the defect exists and fails once it's fixed; then remove
+  // test.fail.
   test.describe('with a screen reader', () => {
     test('ties the rule list to New Password', async ({ forgotPasswordPage }) => {
       test.fail(true, 'New Password has no aria-describedby, so screen readers do not read the rules with it.');

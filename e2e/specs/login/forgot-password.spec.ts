@@ -194,8 +194,8 @@ test.describe('Forgot password', () => {
           await resetPasswordPage.expectRequirementsNotMet();
         });
 
-        // Found 2026-12-04, not raised in Jira yet. Pinned: passes while the defect exists and fails
-        // once it's fixed; then remove test.fail.
+        // INF-14786. Pinned: passes while the defect exists and fails once it's fixed; then remove
+        // test.fail.
         test(`marks a broken rule for a password with ${label}`, async ({ forgotPasswordPage }) => {
           test.fail(true, 'The checklist has no entry for this rule and shows every rule met.');
           const { resetPasswordPage } = forgotPasswordPage;
@@ -207,8 +207,8 @@ test.describe('Forgot password', () => {
         });
       }
 
-      // Found 2026-12-04, not raised in Jira yet. The banner says "Please review the highlighted
-      // rules", but the checklist closes with New Password's focus, so none are in view.
+      // INF-14787. The snackbar says "Please review the highlighted rules", but the checklist
+      // closes with New Password's focus, so none are in view.
       test('keeps the broken rules in view after a refused Reset', async ({ forgotPasswordPage }) => {
         test.fail(true, 'The checklist is hidden once New Password loses focus.');
         const { resetPasswordPage } = forgotPasswordPage;

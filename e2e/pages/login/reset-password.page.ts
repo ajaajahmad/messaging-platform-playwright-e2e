@@ -44,8 +44,10 @@ export class ResetPasswordPage {
     // The app spells it 'Pasword'; accept either so fixing the typo doesn't fail the test.
     this.confirmPasswordRequired = page.getByText(/^Confirm Pas{1,2}word is required$/);
     this.successMessage = page.getByText('Password changed successfully');
+    // An inline banner on 2026-12-04 morning, a self-closing snackbar at the top by noon; both are
+    // an alert titled "Unable to reset password" with the reason in a paragraph.
     this.errorBanner = page.getByRole('alert').filter({ hasText: 'Unable to reset password' });
-    this.errorBannerMessage = this.errorBanner.locator('.error-banner-message');
+    this.errorBannerMessage = this.errorBanner.getByRole('paragraph');
   }
 
   async expectDisplayed(): Promise<void> {
