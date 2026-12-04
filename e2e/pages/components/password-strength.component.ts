@@ -34,7 +34,9 @@ export class PasswordStrengthComponent {
   constructor(page: Page) {
     this.root = page.locator('app-password-strength');
     this.brokenRules = this.root.getByRole('listitem');
-    this.strengthLabel = this.root.getByText(/^Password strength: /i);
+    // Settings > Password reads "Password strength: fair"; the reset screen, since the evening of
+    // 2026-12-04, just "fair".
+    this.strengthLabel = this.root.locator('.strength-label, .strength-level');
   }
 
   async expectRuleBroken(rule: PasswordRule): Promise<void> {
@@ -52,7 +54,7 @@ export class PasswordStrengthComponent {
   }
 
   async expectStrength(strength: PasswordStrength): Promise<void> {
-    await expect(this.strengthLabel).toHaveText(new RegExp(`^Password strength: ${strength}$`, 'i'));
+    await expect(this.strengthLabel).toHaveText(new RegExp(`^(Password strength: )?${strength}$`, 'i'));
   }
 
   // Screen readers announce a change only inside a live region, so the list must be in one.
