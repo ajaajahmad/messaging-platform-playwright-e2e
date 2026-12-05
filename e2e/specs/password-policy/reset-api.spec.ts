@@ -80,9 +80,9 @@ test.describe('Password policy on the reset API', () => {
       await expectRefused(api, currentAccount(), '');
     });
 
-    // Fixme: the server ignored confirmPassword and stored new_password on 2026-12-03 (INF-14705), so
-    // every run would change the real password. Run it again once dev confirms the server checks it.
-    test.fixme('refuses a confirm password that does not match', async () => {
+    // INF-14780: the server ignored confirmPassword until 2026-12-04. Were it to regress, the run
+    // would change the real password, and userdata.json would follow it.
+    test('refuses a confirm password that does not match', async () => {
       const account = currentAccount();
       const password = generatePolicyPassword(account.username, account.password);
 
@@ -158,9 +158,9 @@ test.describe('Password policy on the reset API', () => {
       ['its first letter in the other case', (current: string) => current.replace(/[A-Za-z]/, (c) => (c === c.toUpperCase() ? c.toLowerCase() : c.toUpperCase()))],
       ['a digit added at the end', (current: string) => `${current}7`],
     ] as [string, (current: string) => string][]) {
-      // Fixme: the server accepted all three on 2026-12-03 (INF-14705), and every run would change the
-      // real password three times. Run it again once dev confirms the variation check is in.
-      test.fixme(`refuses the current password with ${label}`, async () => {
+      // INF-14781: the server accepted all three until 2026-12-04. Were it to regress, each would
+      // change the real password, and userdata.json would follow it.
+      test(`refuses the current password with ${label}`, async () => {
         const account = currentAccount();
         const variation = vary(account.password);
 

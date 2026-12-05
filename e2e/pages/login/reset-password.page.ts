@@ -101,6 +101,14 @@ export class ResetPasswordPage {
     await expect(this.errorBannerMessage).toHaveText(requirementsNotMet);
   }
 
+  // Both fields stop input at the policy's maximum, so a longer password is cut rather than refused.
+  async expectPasswordsCappedAt(length: number): Promise<void> {
+    for (const input of [this.newPasswordInput, this.confirmPasswordInput]) {
+      await expect(input).toHaveAttribute('maxlength', String(length));
+      expect((await input.inputValue()).length, 'characters kept in the field').toBe(length);
+    }
+  }
+
   // The field is flagged on blur, but the message only shows after Reset.
   async expectConfirmPasswordFlagged(): Promise<void> {
     await expect(this.confirmPasswordInput).toHaveAttribute('aria-invalid', 'true');
